@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Application Line</title>
+<meta name="claude:search" content="A job application tracker drawn as a transit line: each application you log becomes a stop with its date, company, role and status. Log a role in a short form, then add it and its follow-up reminder to your phone's calendar with one tap. Works like a personal job-hunt log or CRM.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: brisk, practical, like a well-run commuter map — a tool you use daily.
+   IDEA: a metro line; every application is a stop, follow-ups are the next stations.
+   PICTURE: the line itself — thick blue track, stops coloured by status, big hanging dates.
+   COLOUR and TYPE: white / #0e1116 night, blue line, amber interview, green offer, red closed; Figtree 800 + 400.
+   LAYOUT: modest title + counts, one-column form, then the line; stacks naturally on a phone. */
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0e1116);--ink:light-dark(#111,#eef1f5);--mute:light-dark(#5b6270,#9aa3b2);--line:light-dark(#e3e6eb,#252b35);--card:light-dark(#f6f7f9,#161b23);
+--blue:#0a5cff;--red:#e6261f;--amber:#ffb400;--green:#00a05a}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Figtree,system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(24px,4vw,56px) max(5vw,16px);max-width:1000px;margin:0 auto}
+h1{font-weight:800;font-size:clamp(32px,6vw,48px);line-height:1.05;margin:0 0 6px;text-wrap:balance}
+h2{font-weight:800;font-size:22px;margin:0 0 12px}
+.sub{color:var(--mute);margin:0 0 20px;max-width:62ch}
+.stats{display:flex;flex-wrap:wrap;gap:10px;margin:0 0 8px}
+.stat{display:flex;align-items:center;gap:8px;border:2px solid var(--line);border-radius:99px;padding:6px 14px;font-weight:600}
+.stat b{font-size:20px;font-weight:800}
+.dot{width:14px;height:14px;border-radius:50%;flex:none;border:3px solid currentColor;background:var(--bg)}
+.s-applied{color:var(--blue)}.s-interview{color:var(--amber)}.s-offer{color:var(--green)}.s-closed{color:var(--red)}
+form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 16px;background:var(--card);border-radius:18px;padding:20px}
+label{display:grid;gap:4px;font-weight:600;font-size:14px}
+.full{grid-column:1/-1}
+input,select,textarea{font:inherit;font-size:16px;min-height:44px;padding:10px 12px;border:2px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink)}
+textarea{min-height:70px;resize:vertical}
+input:focus,select:focus,textarea:focus,button:focus-visible,a:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+button,.btn{font:inherit;font-weight:700;min-height:44px;padding:10px 18px;border-radius:99px;border:2px solid var(--ink);background:var(--ink);color:var(--bg);cursor:pointer;text-decoration:none;display:inline-flex;align-items:center}
+.ghost{background:transparent;color:var(--ink);border-color:var(--line)}
+.small{min-height:40px;padding:6px 14px;font-size:14px}
+.toolbar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;margin:28px 0 8px}
+.track{position:relative;list-style:none;margin:0;padding:0}
+.track::before{content:"";position:absolute;left:calc(6.5em + 9px);top:14px;bottom:14px;width:8px;border-radius:4px;background:var(--blue)}
+.stop{position:relative;display:grid;grid-template-columns:6.5em 26px minmax(0,1fr);gap:0 14px;padding:12px 0}
+.date{text-align:right;font-weight:800;font-size:18px;line-height:1.15;white-space:nowrap;padding-top:2px}
+.date small{display:block;font-weight:400;font-size:13px;color:var(--mute)}
+.stop .dot{width:26px;height:26px;border-width:6px;margin-top:2px;position:relative;z-index:1}
+.co{font-weight:800;font-size:19px;line-height:1.2}
+.role{font-weight:600}
+.meta{color:var(--mute);font-size:14px;margin:2px 0 8px}
+.pill{display:inline-block;font-size:13px;font-weight:700;padding:1px 10px;border-radius:99px;border:2px solid currentColor;margin-left:6px;vertical-align:2px}
+.due{color:var(--red);font-weight:700}
+.empty{color:var(--mute);padding:24px;border:2px dashed var(--line);border-radius:16px;text-align:center}
+.note{font-size:14px;color:var(--mute);margin:10px 0 0}
+#msg{min-height:1.5em;font-weight:600;color:var(--green)}
+dialog{border:0;border-radius:18px;padding:20px;background:var(--bg);color:var(--ink);max-width:min(520px,92vw)}
+dialog::backdrop{background:rgba(0,0,0,.45)}
+@media(max-width:600px){form{grid-template-columns:minmax(0,1fr)}.stop{grid-template-columns:4.6em 22px minmax(0,1fr);gap:0 10px}.track::before{left:calc(4.6em + 7px)}.stop .dot{width:22px;height:22px;border-width:5px}.date{font-size:16px}}
+@media(prefers-reduced-motion:no-preference){.stop.new .dot{animation:pop .5s ease-out}@keyframes pop{0%{transform:scale(.2)}70%{transform:scale(1.25)}100%{transform:scale(1)}}}
+</style></head><body>
+<template id="shell">
+<div class="band">
+  <h1>Application line</h1>
+  <p class="sub">Log each role the moment you apply. Every entry becomes a stop on your line, with a calendar event for the day you applied and a reminder to follow up.</p>
+  <div class="stats" id="stats"></div>
+  <p id="msg" role="status"></p>
+  <form id="f">
+    <label>Company<input id="co" required autocomplete="organization"></label>
+    <label>Role<input id="role" required></label>
+    <label>Date applied<input id="d" type="date" required></label>
+    <label>Follow up on<input id="fu" type="date"></label>
+    <label>Status<select id="st"><option value="applied">Applied</option><option value="interview">Interviewing</option><option value="offer">Offer</option><option value="closed">Closed / rejected</option></select></label>
+    <label>Job posting link<input id="url" type="url" inputmode="url" placeholder="https://"></label>
+    <label class="full">Notes<textarea id="notes" placeholder="Referral, recruiter name, salary range, what you tailored"></textarea></label>
+    <div class="row full"><button type="submit" id="save">Add stop</button><button type="button" class="ghost" id="cancel" hidden>Cancel edit</button></div>
+  </form>
+  <div class="toolbar">
+    <h2>Your line</h2>
+    <div class="row"><select id="filter" aria-label="Filter by status"><option value="">All statuses</option><option value="applied">Applied</option><option value="interview">Interviewing</option><option value="offer">Offer</option><option value="closed">Closed</option></select>
+    <button type="button" class="ghost small" id="allics">All to calendar (.ics)</button></div>
+  </div>
+  <ol class="track" id="list"></ol>
+  <p class="note" id="savenote"></p>
+</div>
+<dialog id="dlg"><p id="dlgtxt"></p><div class="row"><button type="button" id="yes">Delete</button><button type="button" class="ghost" id="no">Keep</button></div></dialog>
+</template>
+<script type="application/json" id="data">[]</script>
+<script>
+{
+const HEAD=[...document.head.querySelectorAll('meta,title,link[href*="fonts.g"]')].map(n=>n.outerHTML).join('')+'<style>'+document.head.querySelector('style').textContent+'</style>';
+const SHELL=document.getElementById('shell').innerHTML;
+const CODE=document.currentScript.textContent;
+document.body.insertAdjacentHTML('afterbegin',SHELL);
+const $=id=>document.getElementById(id);
+const LS='appline.v1';
+let items=[];
+try{items=JSON.parse($('data').textContent)||[]}catch(e){items=[]}
+let local=null;try{local=JSON.parse(localStorage.getItem(LS)||'null')}catch(e){}
+if(!items.length&&Array.isArray(local))items=local;
+let art=null,dl=null,editing=null,justAdded=null,pending=null;
+const LABEL={applied:'Applied',interview:'Interviewing',offer:'Offer',closed:'Closed'};
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pad=n=>String(n).padStart(2,'0');
+const today=()=>{const t=new Date();return`${t.getFullYear()}-${pad(t.getMonth()+1)}-${pad(t.getDate())}`};
+const parse=s=>{const[y,m,d]=s.split('-').map(Number);return new Date(y,m-1,d)};
+const fmt=s=>{const d=parse(s);return{top:d.toLocaleDateString(undefined,{month:'short',day:'numeric'}),yr:d.getFullYear()}};
+const addDays=(s,n)=>{const d=parse(s);d.setDate(d.getDate()+n);return`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`};
+const compact=s=>s.replace(/-/g,'');
+const safeUrl=u=>/^https:\/\//i.test(u||'')?u:'';
+const msg=t=>{$('msg').textContent=t;clearTimeout(msg.t);msg.t=setTimeout(()=>$('msg').textContent='',5000)};
+
+function render(){
+  const c={applied:0,interview:0,offer:0,closed:0};items.forEach(i=>c[i.status]=(c[i.status]||0)+1);
+  $('stats').innerHTML=`<span class="stat"><b>${items.length}</b> logged</span>`+Object.keys(c).map(k=>`<span class="stat s-${k}"><span class="dot"></span><b>${c[k]}</b><span style="color:var(--ink)">${LABEL[k]}</span></span>`).join('');
+  const f=$('filter').value,t=today();
+  const list=items.filter(i=>!f||i.status===f).sort((a,b)=>b.applied.localeCompare(a.applied)||b.id.localeCompare(a.id));
+  $('list').innerHTML=list.length?list.map(i=>{const d=fmt(i.applied),u=safeUrl(i.url);
+    const due=i.followup&&i.status==='applied'&&i.followup<=t;
+    return`<li class="stop${i.id===justAdded?' new':''}"><div class="date">${esc(d.top)}<small>${d.yr}</small></div><span class="dot s-${esc(i.status)}"></span><div>
+    <div class="co">${esc(i.company)}<span class="pill s-${esc(i.status)}">${esc(LABEL[i.status]||i.status)}</span></div>
+    <div class="role">${esc(i.role)}</div>
+    <div class="meta">${i.followup?`<span class="${due?'due':''}">Follow up ${esc(fmt(i.followup).top)}${due?' — due':''}</span>`:'No follow-up set'}${u?` · <a href="${esc(u)}" target="_blank" rel="noopener">Posting</a>`:''}${i.notes?`<br>${esc(i.notes)}`:''}</div>
+    <div class="row"><a class="btn ghost small" href="${esc(gcal(i))}" target="_blank" rel="noopener">Google Calendar</a>${dl?`<button type="button" class="ghost small" data-ics="${esc(i.id)}">Phone calendar (.ics)</button>`:''}<button type="button" class="ghost small" data-edit="${esc(i.id)}">Edit</button><button type="button" class="ghost small" data-del="${esc(i.id)}">Delete</button></div>
+    </div></li>`}).join(''):`<li class="empty">${items.length?'No applications with this status.':'No stops yet. Add the first role you applied to above.'}</li>`;
+  $('allics').hidden=!dl||!items.length;
+  $('savenote').textContent=art?'Saved to this page, so it is the same on your phone and computer.':'Saved in this browser only. Open the page on claude.ai to keep it across devices.';
+  justAdded=null;
+}
+
+function gcal(i){
+  const p=new URLSearchParams({action:'TEMPLATE',text:`Applied: ${i.role} at ${i.company}`,dates:`${compact(i.applied)}/${compact(addDays(i.applied,1))}`,details:`Status: ${LABEL[i.status]}${i.followup?`\nFollow up: ${i.followup}`:''}${i.url?`\n${i.url}`:''}${i.notes?`\n${i.notes}`:''}`});
+  return'https://calendar.google.com/calendar/render?'+p.toString();
+}
+const icsText=s=>String(s||'').replace(/\\/g,'\\\\').replace(/\n/g,'\\n').replace(/[,;]/g,m=>'\\'+m);
+function vevents(i){
+  const stamp=new Date().toISOString().replace(/[-:]/g,'').replace(/\.\d+/,'');
+  const desc=icsText(`Status: ${LABEL[i.status]}${i.url?`\n${i.url}`:''}${i.notes?`\n${i.notes}`:''}`);
+  let out=`BEGIN:VEVENT\r\nUID:${i.id}-applied@appline\r\nDTSTAMP:${stamp}\r\nDTSTART;VALUE=DATE:${compact(i.applied)}\r\nDTEND;VALUE=DATE:${compact(addDays(i.applied,1))}\r\nSUMMARY:${icsText(`Applied: ${i.role} at ${i.company}`)}\r\nDESCRIPTION:${desc}\r\nEND:VEVENT\r\n`;
+  if(i.followup&&i.status!=='closed')out+=`BEGIN:VEVENT\r\nUID:${i.id}-followup@appline\r\nDTSTAMP:${stamp}\r\nDTSTART:${compact(i.followup)}T090000\r\nDTEND:${compact(i.followup)}T093000\r\nSUMMARY:${icsText(`Follow up: ${i.role} at ${i.company}`)}\r\nDESCRIPTION:${desc}\r\nBEGIN:VALARM\r\nACTION:DISPLAY\r\nDESCRIPTION:${icsText(`Follow up with ${i.company}`)}\r\nTRIGGER:PT0M\r\nEND:VALARM\r\nEND:VEVENT\r\n`;
+  return out;
+}
+const ics=arr=>`BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//Application Line//EN\r\nCALSCALE:GREGORIAN\r\n${arr.map(vevents).join('')}END:VCALENDAR\r\n`;
+async function saveIcs(arr,name){
+  if(!dl)return;
+  try{await dl.save({filename:name,data:ics(arr)});msg('Calendar file ready. Open it to add the events to your calendar.')}
+  catch(e){msg(e&&e.code==='declined'?'Calendar file not saved.':e&&e.code==='host_unavailable'?'This app cannot save files. Use the Google Calendar button, or open the page in a browser.':'Could not save the calendar file.')}
+}
+
+function doc(){
+  const json=JSON.stringify(items).replace(/</g,'\\u003c');
+  return`<!DOCTYPE html>\n<html lang="en"><head>${HEAD}</head><body>\n<template id="shell">${SHELL}</template>\n<script type="application/json" id="data">${json}<\/script>\n<script>${CODE}<\/script>\n</body></html>`;
+}
+function persist(){
+  try{localStorage.setItem(LS,JSON.stringify(items))}catch(e){}
+  if(!art)return;
+  clearTimeout(pending);
+  pending=setTimeout(async()=>{try{await art.publish(doc())}catch(e){if(e&&e.code!=='conflict')msg('Could not save to the page; kept in this browser.')}},700);
+}
+function resetForm(){$('f').reset();$('d').value=today();$('fu').value=addDays(today(),7);editing=null;$('save').textContent='Add stop';$('cancel').hidden=true}
+
+$('d').addEventListener('change',()=>{if(!editing)$('fu').value=$('d').value?addDays($('d').value,7):''});
+$('f').addEventListener('submit',e=>{
+  e.preventDefault();
+  const rec={company:$('co').value.trim(),role:$('role').value.trim(),applied:$('d').value||today(),followup:$('fu').value,status:$('st').value,url:$('url').value.trim(),notes:$('notes').value.trim()};
+  if(!rec.company||!rec.role)return;
+  let it;
+  if(editing){it=items.find(x=>x.id===editing);Object.assign(it,rec);msg('Updated '+rec.company+'.')}
+  else{it={id:Date.now().toString(36)+Math.random().toString(36).slice(2,6),created:new Date().toISOString(),...rec};items.push(it);justAdded=it.id;
+    msg(`Logged ${rec.role} at ${rec.company}. Tap a calendar button on its stop to put it on your phone.`)}
+  resetForm();render();persist();
+});
+$('cancel').addEventListener('click',resetForm);
+$('filter').addEventListener('change',render);
+$('allics').addEventListener('click',()=>saveIcs(items,'job-applications.ics'));
+let toDelete=null;
+$('list').addEventListener('click',e=>{
+  const b=e.target.closest('button');if(!b)return;
+  const it=items.find(x=>x.id===(b.dataset.ics||b.dataset.edit||b.dataset.del));if(!it)return;
+  if(b.dataset.ics)saveIcs([it],`${it.company}-${it.role}`.replace(/[^\w-]+/g,'-').slice(0,60)+'.ics');
+  if(b.dataset.edit){editing=it.id;$('co').value=it.company;$('role').value=it.role;$('d').value=it.applied;$('fu').value=it.followup||'';$('st').value=it.status;$('url').value=it.url||'';$('notes').value=it.notes||'';$('save').textContent='Save changes';$('cancel').hidden=false;$('co').focus();$('f').scrollIntoView({behavior:'smooth',block:'start'})}
+  if(b.dataset.del){toDelete=it.id;$('dlgtxt').textContent=`Delete ${it.role} at ${it.company}?`;$('dlg').showModal()}
+});
+$('yes').addEventListener('click',()=>{items=items.filter(x=>x.id!==toDelete);$('dlg').close();render();persist();msg('Deleted.')});
+$('no').addEventListener('click',()=>$('dlg').close());
+
+resetForm();render();
+(async()=>{
+  try{const a=await window.claude?.use?.('artifact');if(a){art=a;render()}}catch(e){}
+  try{const d=await window.claude?.use?.('downloads');if(d){dl=d;render()}}catch(e){}
+})();
+}
+</script>
+</body></html>
